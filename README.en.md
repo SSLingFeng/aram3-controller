@@ -24,15 +24,16 @@ A multi-instance web control panel for Arma 3 (AppID 233780), built with **JDK 2
 
 ## Features (current)
 
-- JWT login; first boot creates a default `admin` account (default password `admin`, change it right after login)
+- JWT login; the login page offers remember account / remember password / auto login; only with auto login checked is the session persisted and the access token refreshed automatically; first boot creates a default `admin` account (default password `admin`, change it right after login)
 - **User management**: list / create / edit (display name, email, roles, super admin) / reset password / enable-disable / delete
 - **Two-layer permission system**: ① global role permission codes — dedicated "Roles & Permissions" page; built-in roles are editable but not deletable, custom roles supported (referenced roles cannot be deleted); controls feature menus, instance creation, instance granting, etc. ② instance-level ACL — per user×instance matrix in "Users → Instance Perms" with 10 switches (view / start-stop / core config / instance config / maps / mods / logs / RCON / scheduled jobs / file transfer); super admin is decided solely by the user flag and bypasses all checks; role and permission changes take effect immediately without re-login; the RCON password is only sent to users with the "Core Config" permission
 - **System settings**: game server install dir, SteamCMD path, mods/Workshop dir, instance root, logs/data dirs (hot-applied)
 - Instance CRUD, start/stop, start-command preview (absolute `server.cfg` / `basic.cfg`, `-ip`, custom args)
+- Instance import / export: the zip contains `instance.json` (instance config, ports, RCON, mod load list) and the `data/instances/<code>` folder; import validates code / port conflicts and only accepts this system's export format (the archive contains the RCON password — keep it safe)
 - Map PBO upload (auto `mapKey`) / delete; files go to game `mpmissions`
 - Workshop mods: HTML preset import, update (Steam account + optional guard code), live SteamCMD console
-- Mod local folder scan status; **Move Keys** to `keys` folder; key management (source, delete, upload)
-- Per-instance mod load list (client+server / server-only)
+- Mod local folder scan status; **Move Keys** to `keys` (with overwrite / delete-then-move modes); key management (source, delete, batch delete, upload)
+- Per-instance mod load list (client+server / server-only); import HTML presets (auto-add missing mods to the library and select them); local download status and startup validation that blocks when mod folders are missing
 - Job center
 - **Instance console (RCON)**: live player list & details (GUID / IP / ping / lobby), kick / ban (duration + reason), global announcements & private messages, ban management (`bans.txt` unban, ban by GUID/IP), lock / unlock, max players, timed restart, mission switching (missions / mission), hot reload (loadBans / loadScripts / loadEvents / loadRPT), RPT log tail, raw RCON command console
 - **Login security**: `admin` may only sign in from the server machine (no failure limit); other accounts lock after consecutive failed logins (threshold configurable, default 3); super admin can unlock and reset a 16-char random password (upper+lower+digit) in user management; locked accounts invalidate existing tokens immediately
@@ -117,6 +118,17 @@ npm run dev
 | Logs dir | Controller / job logs |
 | Data dir | SQLite etc. (back this up) |
 | Login failure lockout threshold | Consecutive failed logins before non-`admin` accounts lock (1–20, default 3; see Settings → Login security) |
+
+## Login session lifetime (application.yml)
+
+With **Auto login** checked, the session is stored in the browser; when the accessToken expires the frontend automatically refreshes it with the refreshToken, so page reloads / reopening the browser keep you signed in. When unchecked, the token stays in memory only and a page reload requires signing in again. Adjust under `aram3.jwt` in `backend/src/main/resources/application.yml`, or override with environment variables:
+
+| Property | Environment variable | Default | Meaning |
+|---|---|---|---|
+| `aram3.jwt.access-ttl-minutes` | `ARAM3_JWT_ACCESS_TTL_MINUTES` | `1440` (24 hours) | Access token lifetime in minutes; refreshed automatically when expired |
+| `aram3.jwt.refresh-ttl-days` | `ARAM3_JWT_REFRESH_TTL_DAYS` | `30` | Days the login is kept; re-login required afterwards |
+
+Login preferences (remember account/password) and the auto-login session are AES-encrypted before being written to `localStorage` (legacy plaintext is migrated on first read). The key is kept in the same browser origin; this mainly avoids plaintext exposure. It is not a substitute for HTTPS and cannot defend against same-origin XSS or a compromised machine.
 
 <!-- ====== Privacy checklist: verify before publishing to GitHub ====== -->
 

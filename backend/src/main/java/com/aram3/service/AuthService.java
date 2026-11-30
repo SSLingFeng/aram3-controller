@@ -98,6 +98,8 @@ public class AuthService {
         body.put("accessToken", access);
         body.put("refreshToken", refresh);
         body.put("tokenType", "Bearer");
+        body.put("expiresIn", jwtService.getAccessTtlSeconds());
+        body.put("refreshExpiresIn", jwtService.getRefreshTtlSeconds());
         body.put("user", publicUser(user));
         return body;
     }
@@ -113,7 +115,15 @@ public class AuthService {
     }
 
     public Map<String, Object> refresh(String refreshToken) {
-        var claims = jwtService.parse(refreshToken);
+        if (refreshToken == null || refreshToken.isBlank()) {
+            throw new BusinessException(401, "登录已过期，请重新登录");
+        }
+        io.jsonwebtoken.Claims claims;
+        try {
+            claims = jwtService.parse(refreshToken);
+        } catch (Exception e) {
+            throw new BusinessException(401, "登录已过期，请重新登录");
+        }
         if (!jwtService.isRefreshToken(claims)) {
             throw new BusinessException(401, "无效的 refresh token");
         }
@@ -127,6 +137,8 @@ public class AuthService {
         body.put("accessToken", access);
         body.put("refreshToken", jwtService.createRefreshToken(user.id(), user.username()));
         body.put("tokenType", "Bearer");
+        body.put("expiresIn", jwtService.getAccessTtlSeconds());
+        body.put("refreshExpiresIn", jwtService.getRefreshTtlSeconds());
         return body;
     }
 

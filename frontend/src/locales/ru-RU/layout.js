@@ -3,6 +3,8 @@ export default {
   language: 'Язык',
   logout: 'Выйти',
   app: 'Aram3',
+  roleSuperAdmin: 'Суперадмин',
+  roleUser: 'Оператор',
   menu: {
     instances: 'Экземпляры',
     maps: 'Карты (mpmissions)',

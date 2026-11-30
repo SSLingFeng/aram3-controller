@@ -3,6 +3,8 @@ export default {
   language: '语言',
   logout: '退出',
   app: 'Aram3',
+  roleSuperAdmin: '超级管理员',
+  roleUser: '操作员',
   menu: {
     instances: '实例管理',
     maps: '地图 (mpmissions)',

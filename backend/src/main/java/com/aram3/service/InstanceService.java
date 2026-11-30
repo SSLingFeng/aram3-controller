@@ -2,6 +2,8 @@ package com.aram3.service;
 
 import com.aram3.common.BusinessException;
 import com.aram3.domain.GameInstance;
+import com.aram3.domain.InstanceMod;
+import com.aram3.domain.ModCatalog;
 import com.aram3.domain.UserInstancePerm;
 import com.aram3.repository.AuditRepository;
 import com.aram3.repository.InstanceRepository;
@@ -35,6 +37,7 @@ public class InstanceService {
     private final SettingService settingService;
     private final InstanceConfigService instanceConfigService;
     private final StartCommandService startCommandService;
+    private final ModLocalService modLocalService;
 
     public InstanceService(InstanceRepository instanceRepository,
                            PermRepository permRepository,
@@ -43,7 +46,8 @@ public class InstanceService {
                            JobService jobService,
                            SettingService settingService,
                            InstanceConfigService instanceConfigService,
-                           StartCommandService startCommandService) {
+                           StartCommandService startCommandService,
+                           ModLocalService modLocalService) {
         this.instanceRepository = instanceRepository;
         this.permRepository = permRepository;
         this.modRepository = modRepository;
@@ -52,6 +56,7 @@ public class InstanceService {
         this.settingService = settingService;
         this.instanceConfigService = instanceConfigService;
         this.startCommandService = startCommandService;
+        this.modLocalService = modLocalService;
     }
 
     /** 当前用户可见的实例（超管全部；其余需 user_instance_perm.can_view=1）。 */
@@ -157,7 +162,7 @@ public class InstanceService {
                 draft.rconHost(), draft.rconPort(), draft.rconPassword(),
                 draft.maxPlayers(), draft.profileName(),
                 draft.startScript(), draft.extraArgs(),
-                "STOPPED", 1, userId, null, null
+                "STOPPED", draft.enabled() > 0 ? 1 : 0, userId, null, null
         );
         long id = instanceRepository.create(toSave);
         auditRepository.log(userId, "instance.create", "instance", id, draft.code(), null);
@@ -236,7 +241,49 @@ public class InstanceService {
     public long startInstance(long id) {
         GameInstance inst = get(id);
         requireStartStop(inst.id());
+        requireModsReady(inst.id());
         return jobService.createStartJob(inst, AuthFacade.currentUsername());
+    }
+
+    /**
+     * 已启用但本地目录不存在的模组（用“对应文件夹是否存在且非空”判断是否下载完整）。
+     */
+    public List<Map<String, Object>> missingMods(long instanceId) {
+        List<Map<String, Object>> missing = new java.util.ArrayList<>();
+        for (InstanceMod link : modRepository.findInstanceMods(instanceId)) {
+            if (link.enabled() != 1) {
+                continue;
+            }
+            ModCatalog mod = modRepository.findModById(link.modId()).orElse(null);
+            if (mod == null) {
+                missing.add(Map.of(
+                        "modId", link.modId(),
+                        "name", "未知模组",
+                        "workshopId", ""
+                ));
+                continue;
+            }
+            if (modLocalService.findLocalPathById(mod.id(), mod.workshopId(), null) == null) {
+                missing.add(Map.of(
+                        "modId", mod.id(),
+                        "name", mod.name() == null ? ("Workshop " + mod.workshopId()) : mod.name(),
+                        "workshopId", mod.workshopId() == null ? "" : mod.workshopId()
+                ));
+            }
+        }
+        return missing;
+    }
+
+    /** 启动前校验模组文件是否完整；缺失时抛出业务异常。 */
+    public void requireModsReady(long instanceId) {
+        List<Map<String, Object>> missing = missingMods(instanceId);
+        if (missing.isEmpty()) {
+            return;
+        }
+        String names = missing.stream()
+                .map(m -> m.get("name") + " (" + m.get("workshopId") + ")")
+                .collect(Collectors.joining(", "));
+        throw new BusinessException("以下模组本地文件未下载完整，无法启动：" + names);
     }
 
     public long stopInstance(long id) {

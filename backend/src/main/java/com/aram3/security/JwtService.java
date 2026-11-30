@@ -65,4 +65,14 @@ public class JwtService {
     public boolean isRefreshToken(Claims claims) {
         return "refresh".equals(claims.get("typ", String.class));
     }
+
+    /** 访问令牌有效期（秒），登录 / 刷新响应返回给前端。 */
+    public long getAccessTtlSeconds() {
+        return accessTtlMinutes * 60;
+    }
+
+    /** 登录保持时长（秒）。 */
+    public long getRefreshTtlSeconds() {
+        return refreshTtlDays * 24 * 3600;
+    }
 }

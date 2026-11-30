@@ -29,8 +29,10 @@ server:
 aram3:
   jwt:
     secret: ${ARAM3_JWT_SECRET:change-me-aram3-jwt-secret-please-32bytes!!}
-    access-ttl-minutes: 60
-    refresh-ttl-days: 7
+    # 访问令牌有效期（分钟）：过期后前端会自动用 refreshToken 续期，无需重新登录
+    access-ttl-minutes: ${ARAM3_JWT_ACCESS_TTL_MINUTES:1440}
+    # 登录保持天数（refreshToken 有效期）：超过该天数需要重新登录
+    refresh-ttl-days: ${ARAM3_JWT_REFRESH_TTL_DAYS:30}
   paths:
     data-dir: ${ARAM3_DATA_DIR:./data}
     game-server-dir: ${ARAM3_GAME_DIR:./data/game-server}

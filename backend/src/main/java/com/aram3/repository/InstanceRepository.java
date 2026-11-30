@@ -68,7 +68,7 @@ public class InstanceRepository {
                     INSERT INTO game_instance(code, name, description, root_path, game_port, steam_query_port,
                       bind_ip, rcon_host, rcon_port, rcon_password, max_players, profile_name, start_script, extra_args,
                       status, enabled, created_by, created_at, updated_at)
-                    VALUES (?,?,?,?,?,?,?,?,?,?,?,?,?,?, 'STOPPED',1,?,?,?)
+                    VALUES (?,?,?,?,?,?,?,?,?,?,?,?,?,?, 'STOPPED',?,?,?,?)
                     """, Statement.RETURN_GENERATED_KEYS);
             ps.setString(1, inst.code());
             ps.setString(2, inst.name());
@@ -84,9 +84,10 @@ public class InstanceRepository {
             ps.setString(12, inst.profileName());
             ps.setString(13, inst.startScript());
             ps.setString(14, inst.extraArgs());
-            ps.setObject(15, inst.createdBy());
-            ps.setString(16, Instant.now().toString());
+            ps.setInt(15, inst.enabled());
+            ps.setObject(16, inst.createdBy());
             ps.setString(17, Instant.now().toString());
+            ps.setString(18, Instant.now().toString());
             return ps;
         }, keyHolder);
         return Objects.requireNonNull(keyHolder.getKey()).longValue();

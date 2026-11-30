@@ -1,6 +1,7 @@
 export default {
   title: 'Управление экземплярами',
   createBtn: 'Новый экземпляр',
+  importBtn: 'Импорт экземпляра',
   columns: {
     code: 'Код',
     port: 'Порты',
@@ -8,6 +9,7 @@ export default {
   },
   actions: {
     console: 'Консоль',
+    export: 'Экспорт',
     start: 'Запустить',
     stop: 'Остановить'
   },
@@ -34,7 +36,9 @@ export default {
     created: 'Экземпляр создан',
     startSubmitted: 'Отправлена задача запуска #{id}',
     stopSubmitted: 'Отправлена задача остановки #{id}',
-    deleted: 'Удалено'
+    deleted: 'Удалено',
+    exported: 'Экземпляр экспортирован',
+    imported: 'Импортирован экземпляр {code} ({mods} модов, {files} файлов)'
   },
   deleteWarningPath: 'Каталог данных экземпляра на диске также будет удалён: {path}',
   rconPasswordNoPerm: 'Для просмотра или изменения пароля RCON требуется право «Основная конфигурация»'

@@ -3,6 +3,8 @@ export default {
   language: 'Language',
   logout: 'Log out',
   app: 'Aram3',
+  roleSuperAdmin: 'Super admin',
+  roleUser: 'Operator',
   menu: {
     instances: 'Instances',
     maps: 'Maps (mpmissions)',

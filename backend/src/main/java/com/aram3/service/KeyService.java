@@ -52,6 +52,21 @@ public class KeyService {
 
     /** Scan selected (or all) mods for *.bikey and copy into keys folder. */
     public Map<String, Object> moveKeys(boolean all, List<Long> modIds) {
+        return moveKeys(all, modIds, null);
+    }
+
+    /**
+     * Scan selected (or all) mods for *.bikey and copy into keys folder.
+     *
+     * <p>Conflict strategy:
+     * <ul>
+     *   <li>{@code RENAME}（默认）：目标同名时自动改名（name_2.bikey）</li>
+     *   <li>{@code OVERWRITE}：目标同名时直接覆盖</li>
+     *   <li>{@code DELETE_THEN_COPY}：先删除目标同名文件，再复制模组 key</li>
+     * </ul>
+     */
+    public Map<String, Object> moveKeys(boolean all, List<Long> modIds, String mode) {
+        String strategy = normalizeMoveMode(mode);
         keyRepository.ensureSchema();
         List<ModCatalog> targets = new ArrayList<>();
         if (all || modIds == null || modIds.isEmpty()) {
@@ -73,6 +88,7 @@ public class KeyService {
         }
 
         List<Map<String, Object>> copied = new ArrayList<>();
+        List<Map<String, Object>> overwritten = new ArrayList<>();
         List<Map<String, Object>> skipped = new ArrayList<>();
         List<Map<String, Object>> renamed = new ArrayList<>();
 
@@ -96,9 +112,24 @@ public class KeyService {
             for (Path src : bikeys) {
                 try {
                     String original = src.getFileName().toString();
-                    String targetName = uniqueName(dest, original);
-                    Path target = dest.resolve(targetName);
-                    Files.copy(src, target, StandardCopyOption.REPLACE_EXISTING);
+                    String targetName;
+                    Path target;
+                    boolean existed;
+                    if ("RENAME".equals(strategy)) {
+                        targetName = uniqueName(dest, original);
+                        target = dest.resolve(targetName);
+                        existed = false;
+                        Files.copy(src, target, StandardCopyOption.REPLACE_EXISTING);
+                    } else {
+                        // OVERWRITE / DELETE_THEN_COPY 保留模组内原始文件名
+                        targetName = original;
+                        target = dest.resolve(targetName);
+                        existed = Files.exists(target);
+                        if ("DELETE_THEN_COPY".equals(strategy)) {
+                            Files.deleteIfExists(target);
+                        }
+                        Files.copy(src, target, StandardCopyOption.REPLACE_EXISTING);
+                    }
                     upsertKey(targetName, target.toString(), mod.id(), mod.name());
                     Map<String, Object> item = new LinkedHashMap<>();
                     item.put("mod", mod.name());
@@ -108,6 +139,8 @@ public class KeyService {
                     if (!targetName.equals(original)) {
                         item.put("renamedFrom", original);
                         renamed.add(item);
+                    } else if (existed) {
+                        overwritten.add(item);
                     } else {
                         copied.add(item);
                     }
@@ -122,18 +155,32 @@ public class KeyService {
         }
 
         auditRepository.log(null, "key.move", "key", null,
-                "copied=" + copied.size() + ",renamed=" + renamed.size() + ",skipped=" + skipped.size(), null);
+                "mode=" + strategy + ",copied=" + copied.size() + ",overwritten=" + overwritten.size()
+                        + ",renamed=" + renamed.size() + ",skipped=" + skipped.size(), null);
 
         Map<String, Object> result = new LinkedHashMap<>();
         result.put("keysDir", dest.toString());
+        result.put("mode", strategy);
         result.put("copied", copied);
+        result.put("overwritten", overwritten);
         result.put("renamed", renamed);
         result.put("skipped", skipped);
         result.put("copiedCount", copied.size());
+        result.put("overwrittenCount", overwritten.size());
         result.put("renamedCount", renamed.size());
         result.put("skippedCount", skipped.size());
         result.put("items", listKeys());
         return result;
+    }
+
+    private static String normalizeMoveMode(String mode) {
+        if ("OVERWRITE".equalsIgnoreCase(mode)) {
+            return "OVERWRITE";
+        }
+        if ("DELETE_THEN_COPY".equalsIgnoreCase(mode)) {
+            return "DELETE_THEN_COPY";
+        }
+        return "RENAME";
     }
 
     public List<Map<String, Object>> listKeys() {
@@ -171,6 +218,39 @@ public class KeyService {
     }
 
     public void deleteKey(String fileName) {
+        deleteKeyFile(fileName);
+        auditRepository.log(null, "key.delete", "key", null, fileName, null);
+    }
+
+    /** 批量删除 keys 目录下的 .bikey 文件；单个失败不影响其余文件。 */
+    public Map<String, Object> deleteKeys(List<String> fileNames) {
+        if (fileNames == null || fileNames.isEmpty()) {
+            throw new BusinessException("请选择要删除的 Key 文件");
+        }
+        int deleted = 0;
+        List<Map<String, Object>> failed = new ArrayList<>();
+        for (String fileName : fileNames) {
+            try {
+                deleteKeyFile(fileName);
+                deleted++;
+            } catch (Exception e) {
+                Map<String, Object> item = new LinkedHashMap<>();
+                item.put("file", fileName);
+                item.put("reason", e.getMessage());
+                failed.add(item);
+            }
+        }
+        auditRepository.log(null, "key.delete_batch", "key", null,
+                "deleted=" + deleted + ",failed=" + failed.size(), null);
+        Map<String, Object> result = new LinkedHashMap<>();
+        result.put("deletedCount", deleted);
+        result.put("failedCount", failed.size());
+        result.put("failed", failed);
+        result.put("items", listKeys());
+        return result;
+    }
+
+    private void deleteKeyFile(String fileName) {
         if (fileName == null || fileName.contains("/") || fileName.contains("\\") || fileName.contains("..")) {
             throw new BusinessException("非法文件名");
         }
@@ -181,7 +261,6 @@ public class KeyService {
         try {
             Files.deleteIfExists(path);
             deleteMeta(fileName);
-            auditRepository.log(null, "key.delete", "key", null, fileName, null);
         } catch (Exception e) {
             throw new BusinessException("删除失败: " + e.getMessage());
         }

@@ -18,7 +18,8 @@ public class KeyController {
         this.keyService = keyService;
     }
 
-    public record MoveKeysRequest(Boolean all, List<Long> modIds) {}
+    public record MoveKeysRequest(Boolean all, List<Long> modIds, String mode) {}
+    public record DeleteKeysRequest(List<String> fileNames) {}
 
     @GetMapping("/keys")
     public ApiResponse<List<Map<String, Object>>> listKeys() {
@@ -30,7 +31,8 @@ public class KeyController {
     public ApiResponse<Map<String, Object>> moveKeys(@RequestBody(required = false) MoveKeysRequest req) {
         boolean all = req == null || !Boolean.FALSE.equals(req.all());
         List<Long> ids = req == null ? null : req.modIds();
-        return ApiResponse.ok(keyService.moveKeys(all, ids));
+        String mode = req == null ? null : req.mode();
+        return ApiResponse.ok(keyService.moveKeys(all, ids, mode));
     }
 
     @DeleteMapping("/keys")
@@ -38,6 +40,12 @@ public class KeyController {
     public ApiResponse<Void> deleteKey(@RequestParam String fileName) {
         keyService.deleteKey(fileName);
         return ApiResponse.ok();
+    }
+
+    @PostMapping("/keys/batch-delete")
+    @PreAuthorize("hasAuthority('mod:manage')")
+    public ApiResponse<Map<String, Object>> batchDeleteKeys(@RequestBody DeleteKeysRequest req) {
+        return ApiResponse.ok(keyService.deleteKeys(req == null ? null : req.fileNames()));
     }
 
     @PostMapping("/keys/upload")

@@ -1,14 +1,21 @@
 export default {
   title: '实例模组加载配置',
   saveInstanceConfig: '保存当前实例配置',
+  importPreset: '导入 HTML 预设',
   instance: '实例',
   selectInstance: '选择实例',
   searchPlaceholder: '名称 / Workshop ID',
   loadTip: '同一模组只能选择「双端加载」或「仅服务端」之一。点击表头复选框可全选/全不选该列。双端 → -mod；仅服务端 → -serverMod。',
   modName: '模组名称',
   workshopId: 'Workshop ID',
+  localStatus: '本地状态',
+  downloaded: '已下载',
+  missing: '未下载',
+  missingWarning: '已选择 {n} 个未下载完成的模组，启动前请先下载，否则无法启动。',
   bothLoad: '双端加载',
   serverOnlyLoad: '仅服务端',
   summary: '已选双端 {both} 个 · 仅服务端 {server} 个 · 未选 {none} 个',
-  saveSuccess: '已保存实例模组加载列表'
+  presetImported: '导入完成：新增 {created}，已存在 {skipped}，已勾选 {selected}',
+  saveSuccess: '已保存实例模组加载列表',
+  savedWithMissing: '已保存；仍有 {n} 个模组未下载完成，启动前请先下载'
 }

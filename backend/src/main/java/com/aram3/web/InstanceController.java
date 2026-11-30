@@ -5,11 +5,19 @@ import com.aram3.domain.GameInstance;
 import com.aram3.domain.UserInstancePerm;
 import com.aram3.security.AuthFacade;
 import com.aram3.service.InstanceService;
+import com.aram3.service.InstanceTransferService;
 import jakarta.validation.constraints.NotBlank;
 import jakarta.validation.constraints.Pattern;
+import org.springframework.http.ContentDisposition;
+import org.springframework.http.HttpHeaders;
+import org.springframework.http.MediaType;
+import org.springframework.http.ResponseEntity;
 import org.springframework.security.access.prepost.PreAuthorize;
 import org.springframework.web.bind.annotation.*;
+import org.springframework.web.multipart.MultipartFile;
+import org.springframework.web.servlet.mvc.method.annotation.StreamingResponseBody;
 
+import java.nio.charset.StandardCharsets;
 import java.util.List;
 import java.util.Map;
 
@@ -17,9 +25,12 @@ import java.util.Map;
 @RequestMapping("/api/v1/instances")
 public class InstanceController {
     private final InstanceService instanceService;
+    private final InstanceTransferService instanceTransferService;
 
-    public InstanceController(InstanceService instanceService) {
+    public InstanceController(InstanceService instanceService,
+                              InstanceTransferService instanceTransferService) {
         this.instanceService = instanceService;
+        this.instanceTransferService = instanceTransferService;
     }
 
     public record CreateInstanceRequest(
@@ -115,6 +126,27 @@ public class InstanceController {
         GameInstance inst = instanceService.get(id);
         instanceService.delete(id);
         return ApiResponse.ok(Map.of("deletedRootPath", inst.rootPath()));
+    }
+
+    /** 导出实例配置 + 模组加载列表 + data/instances/&lt;code&gt; 目录为 zip。 */
+    @GetMapping("/{id}/export")
+    public ResponseEntity<StreamingResponseBody> export(@PathVariable long id) {
+        instanceService.requireEditCore(id);
+        GameInstance inst = instanceService.get(id);
+        String filename = "instance-" + inst.code() + ".zip";
+        StreamingResponseBody body = outputStream -> instanceTransferService.exportInstance(id, outputStream);
+        return ResponseEntity.ok()
+                .header(HttpHeaders.CONTENT_DISPOSITION,
+                        ContentDisposition.attachment().filename(filename, StandardCharsets.UTF_8).build().toString())
+                .contentType(MediaType.parseMediaType("application/zip"))
+                .body(body);
+    }
+
+    /** 导入本系统导出的实例 zip（需「新建实例」权限）。 */
+    @PostMapping("/import")
+    @PreAuthorize("hasAuthority('instance:create')")
+    public ApiResponse<Map<String, Object>> importInstance(@RequestParam("file") MultipartFile file) {
+        return ApiResponse.ok(instanceTransferService.importInstance(file, AuthFacade.currentUserId()));
     }
 
     @PostMapping("/{id}/start")

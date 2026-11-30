@@ -10,6 +10,24 @@ const client = axios.create({
   timeout: 60000
 })
 
+// 多个请求同时 401 时只发起一次刷新，其余请求等待同一个结果
+let refreshPromise = null
+
+function refreshOnce(auth) {
+  if (!refreshPromise) {
+    refreshPromise = auth.refreshSession().finally(() => {
+      refreshPromise = null
+    })
+  }
+  return refreshPromise
+}
+
+function redirectToLogin() {
+  if (router.currentRoute.value.name !== 'login') {
+    router.push({ name: 'login' })
+  }
+}
+
 client.interceptors.request.use((config) => {
   const auth = useAuthStore()
   if (auth.token) {
@@ -31,21 +49,35 @@ client.interceptors.response.use(
   },
   async (error) => {
     const auth = useAuthStore()
+    const original = error.config || {}
     const status = error.response?.status
     const msg = error.response?.data?.message || error.message || '网络错误'
-    if (status === 401 || status === 403) {
-      const isAuthApi = (error.config?.url || '').includes('/auth/login')
-      if (!isAuthApi) {
-        if (status === 401) {
-          auth.logout()
-          if (router.currentRoute.value.name !== 'login') {
-            router.push({ name: 'login' })
-          }
+    const url = original.url || ''
+    const isAuthApi = url.includes('/auth/login') || url.includes('/auth/refresh')
+
+    // accessToken 过期：仅勾选「自动登录」时自动用 refreshToken 续期并重试原请求
+    if (status === 401 && !isAuthApi && !original._retried && auth.autoLogin && auth.refreshToken) {
+      original._retried = true
+      try {
+        await refreshOnce(auth)
+        original.headers = {
+          ...(original.headers || {}),
+          Authorization: `Bearer ${auth.token}`
         }
-        return Promise.reject(new Error(status === 401 ? '未登录或登录已过期，请重新登录' : msg))
+        return client(original)
+      } catch (e) {
+        auth.logout()
+        redirectToLogin()
+        return Promise.reject(new Error('登录已过期，请重新登录'))
       }
     }
-    return Promise.reject(new Error(msg))
+
+    if (status === 401 && !isAuthApi) {
+      auth.logout()
+      redirectToLogin()
+    }
+
+    return Promise.reject(new Error(status === 401 ? '未登录或登录已过期，请重新登录' : msg))
   }
 )
 

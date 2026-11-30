@@ -111,16 +111,21 @@ public class ModRepository {
     }
 
     public void bindInstanceMod(long instanceId, long modId, String loadType, int enabled, int loadOrder) {
+        bindInstanceMod(instanceId, modId, loadType, enabled, loadOrder, null);
+    }
+
+    public void bindInstanceMod(long instanceId, long modId, String loadType, int enabled, int loadOrder,
+                                String customArgs) {
         Instant now = Instant.now();
         int updated = jdbc.update("""
-                UPDATE instance_mod SET load_type=?, enabled=?, load_order=?, updated_at=?
+                UPDATE instance_mod SET load_type=?, enabled=?, load_order=?, custom_args=?, updated_at=?
                 WHERE instance_id=? AND mod_id=?
-                """, loadType, enabled, loadOrder, now.toString(), instanceId, modId);
+                """, loadType, enabled, loadOrder, customArgs, now.toString(), instanceId, modId);
         if (updated == 0) {
             jdbc.update("""
-                    INSERT INTO instance_mod(instance_id, mod_id, load_type, enabled, load_order, installed_at, updated_at)
-                    VALUES (?,?,?,?,?,?,?)
-                    """, instanceId, modId, loadType, enabled, loadOrder, now.toString(), now.toString());
+                    INSERT INTO instance_mod(instance_id, mod_id, load_type, enabled, load_order, custom_args, installed_at, updated_at)
+                    VALUES (?,?,?,?,?,?,?,?)
+                    """, instanceId, modId, loadType, enabled, loadOrder, customArgs, now.toString(), now.toString());
         }
     }
 

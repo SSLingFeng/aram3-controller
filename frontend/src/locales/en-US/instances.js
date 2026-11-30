@@ -1,6 +1,7 @@
 export default {
   title: 'Instance Management',
   createBtn: 'New Instance',
+  importBtn: 'Import Instance',
   columns: {
     code: 'Code',
     port: 'Ports',
@@ -8,6 +9,7 @@ export default {
   },
   actions: {
     console: 'Console',
+    export: 'Export',
     start: 'Start',
     stop: 'Stop'
   },
@@ -34,7 +36,9 @@ export default {
     created: 'Instance created',
     startSubmitted: 'Start task #{id} submitted',
     stopSubmitted: 'Stop task #{id} submitted',
-    deleted: 'Deleted'
+    deleted: 'Deleted',
+    exported: 'Instance exported',
+    imported: 'Imported instance {code} ({mods} mods, {files} files)'
   },
   deleteWarningPath: 'The instance data directory on disk will also be deleted: {path}',
   rconPasswordNoPerm: 'The "Core Config" permission is required to view or change the RCON password'

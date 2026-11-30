@@ -16,8 +16,8 @@ public class Aram3Properties {
 
     public static class Jwt {
         private String secret;
-        private long accessTtlMinutes = 60;
-        private long refreshTtlDays = 7;
+        private long accessTtlMinutes = 1440;
+        private long refreshTtlDays = 30;
         public String getSecret() { return secret; }
         public void setSecret(String secret) { this.secret = secret; }
         public long getAccessTtlMinutes() { return accessTtlMinutes; }

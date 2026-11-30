@@ -1,14 +1,21 @@
 export default {
   title: 'Instance Mod Load Configuration',
   saveInstanceConfig: 'Save Current Instance Config',
+  importPreset: 'Import HTML Preset',
   instance: 'Instance',
   selectInstance: 'Select an instance',
   searchPlaceholder: 'Name / Workshop ID',
   loadTip: 'Each mod can only be set to either "Load on both" or "Server only". Click a header checkbox to select/deselect the whole column. Both → -mod; server only → -serverMod.',
   modName: 'Mod Name',
   workshopId: 'Workshop ID',
+  localStatus: 'Local Status',
+  downloaded: 'Downloaded',
+  missing: 'Missing',
+  missingWarning: '{n} selected mod(s) are not fully downloaded. Download them before starting, otherwise the server cannot start.',
   bothLoad: 'Load on both',
   serverOnlyLoad: 'Server only',
   summary: '{both} set to both · {server} server-only · {none} unselected',
-  saveSuccess: 'Instance mod load list saved'
+  presetImported: 'Import completed: {created} added, {skipped} already exist, {selected} selected',
+  saveSuccess: 'Instance mod load list saved',
+  savedWithMissing: 'Saved; {n} mod(s) are still missing locally. Download them before starting.'
 }

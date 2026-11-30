@@ -17,10 +17,13 @@ public class SpaController {
             "/mods",
             "/instance-mods",
             "/instance-config",
+            "/instance-control",
             "/mod-presets",
             "/jobs",
             "/steamcmd",
+            "/steamcmd/{sessionId}",
             "/users",
+            "/roles",
             "/settings"
     })
     public String spa() {

@@ -1,33 +1,325 @@
+/* ============================================================
+   Global design system
+   Shared by the app shell and every page; the login page keeps
+   its own full-screen presentation but uses the same tokens.
+   ============================================================ */
+
 * {
   box-sizing: border-box;
 }
-html, body, #app {
+
+:root {
+  --app-bg-0: #07131f;
+  --app-bg-1: #0b1d2c;
+  --app-panel: #ffffff;
+  --app-panel-soft: #f6f8fb;
+  --app-text: #102033;
+  --app-text-soft: #5b6572;
+  --app-muted: #8a95a3;
+  --app-border: #e6ebf1;
+  --app-accent: #d97b34;
+  --app-accent-strong: #c96b27;
+  --app-accent-soft: #f0b27a;
+  --app-radius: 20px;
+
+  --el-color-primary: #d97b34;
+  --el-color-primary-light-3: #e59a5f;
+  --el-color-primary-light-5: #edb48a;
+  --el-color-primary-light-7: #f4cfb3;
+  --el-color-primary-light-8: #f8ddc9;
+  --el-color-primary-light-9: #fbeee4;
+  --el-color-primary-dark-2: #b96526;
+  --el-border-radius-base: 10px;
+  --el-font-family: "Segoe UI", "PingFang SC", "Microsoft YaHei", sans-serif;
+  --el-text-color-primary: #102033;
+  --el-text-color-regular: #4b5563;
+  --el-text-color-secondary: #8a95a3;
+  --el-border-color: #e6ebf1;
+  --el-border-color-light: #eef2f7;
+  --el-bg-color: #ffffff;
+  --el-fill-color-blank: #ffffff;
+}
+
+html,
+body,
+#app {
   margin: 0;
   height: 100%;
-  font-family: "Segoe UI", "PingFang SC", "Microsoft YaHei", sans-serif;
-  background: #f4f6f8;
-  color: #1f2937;
+  font-family: var(--el-font-family);
+  background: var(--app-bg-0);
+  color: var(--app-text);
 }
+
+body {
+  overflow: auto;
+}
+
 .page {
-  padding: 16px;
+  min-height: calc(100vh - 122px);
+  padding: 24px 26px 28px;
+  border-radius: var(--app-radius);
+  background: var(--app-panel);
+  box-shadow:
+    0 28px 70px rgba(0, 0, 0, 0.30),
+    0 0 0 1px rgba(255, 255, 255, 0.05);
 }
+
 .page-header {
   display: flex;
   align-items: center;
   justify-content: space-between;
-  margin-bottom: 12px;
+  gap: 16px;
+  margin-bottom: 20px;
+  padding-bottom: 16px;
+  border-bottom: 1px solid var(--app-border);
 }
+
 .page-header h2 {
+  display: flex;
+  align-items: center;
+  gap: 11px;
   margin: 0;
-  font-size: 18px;
-  font-weight: 600;
+  font-size: 20px;
+  line-height: 1.2;
+  font-weight: 700;
+  letter-spacing: -0.01em;
+  color: var(--app-text);
 }
-.card-grid {
-  display: grid;
-  grid-template-columns: repeat(auto-fill, minmax(280px, 1fr));
-  gap: 12px;
+
+.page-header h2::before {
+  content: "";
+  width: 4px;
+  height: 21px;
+  border-radius: 4px;
+  background: linear-gradient(180deg, var(--app-accent-soft), var(--app-accent));
+  box-shadow: 0 0 14px rgba(217, 123, 52, 0.35);
 }
+
 .muted {
-  color: #6b7280;
+  color: var(--app-muted);
   font-size: 12px;
+}
+
+.mono {
+  font-family: Consolas, Monaco, monospace;
+  font-size: 12px;
+}
+
+.toolbar {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  flex-wrap: wrap;
+  margin-bottom: 10px;
+}
+
+/* ---------------- Element Plus: cards, tables, dialogs ---------------- */
+
+.el-card {
+  border: 1px solid var(--app-border);
+  border-radius: 14px;
+  background: #ffffff;
+  box-shadow: 0 1px 2px rgba(16, 32, 51, 0.035);
+}
+
+.el-card__header {
+  padding: 13px 18px;
+  border-bottom: 1px solid var(--app-border);
+  background: #fbfcfe;
+  font-size: 13px;
+  font-weight: 600;
+  color: var(--app-text);
+}
+
+.el-card__body {
+  padding: 18px;
+}
+
+.el-table {
+  --el-table-border-color: var(--app-border);
+  --el-table-header-bg-color: #f7f9fc;
+  --el-table-header-text-color: #5b6572;
+  --el-table-row-hover-bg-color: #fbf7f2;
+  --el-table-current-row-bg-color: #fbf7f2;
+  border-radius: 12px;
+  overflow: hidden;
+}
+
+.el-table th.el-table__cell {
+  padding: 9px 0;
+  background: #f7f9fc;
+  font-size: 12px;
+  font-weight: 600;
+  letter-spacing: 0.02em;
+  color: #5b6572;
+}
+
+.el-table td.el-table__cell {
+  padding: 10px 0;
+}
+
+.el-table--striped .el-table__body tr.el-table__row--striped td.el-table__cell {
+  background: #fafbfd;
+}
+
+.el-table__inner-wrapper::before {
+  display: none;
+}
+
+.el-dialog {
+  border-radius: 18px;
+  overflow: hidden;
+  box-shadow: 0 30px 80px rgba(7, 19, 31, 0.28);
+}
+
+.el-dialog__header {
+  padding: 22px 24px 12px;
+  margin: 0;
+}
+
+.el-dialog__title {
+  font-size: 16px;
+  font-weight: 700;
+  color: var(--app-text);
+}
+
+.el-dialog__body {
+  padding: 8px 24px 20px;
+}
+
+.el-dialog__footer {
+  padding: 0 24px 22px;
+}
+
+.el-form-item__label {
+  font-size: 12px;
+  font-weight: 600;
+  color: #5b6572;
+}
+
+.el-alert {
+  border-radius: 12px;
+  padding: 11px 14px;
+}
+
+.el-alert__title {
+  font-size: 12px;
+  line-height: 1.55;
+}
+
+.el-button {
+  border-radius: 9px;
+  font-weight: 500;
+}
+
+.el-button--small {
+  border-radius: 8px;
+}
+
+.el-button--primary {
+  box-shadow: 0 6px 14px rgba(201, 107, 39, 0.16);
+}
+
+.el-input__wrapper,
+.el-textarea__inner,
+.el-select__wrapper {
+  border-radius: 9px;
+}
+
+.el-textarea__inner {
+  padding: 9px 12px;
+}
+
+.el-tabs__header {
+  margin-bottom: 16px;
+}
+
+.el-tabs__nav-wrap::after {
+  height: 1px;
+  background-color: var(--app-border);
+}
+
+.el-tabs__item {
+  font-size: 13px;
+  font-weight: 500;
+  color: #6b7280;
+}
+
+.el-tabs__item.is-active {
+  color: var(--app-accent-strong);
+}
+
+.el-tabs__active-bar {
+  height: 3px;
+  border-radius: 3px;
+  background-color: var(--app-accent);
+}
+
+.el-tag {
+  border-radius: 999px;
+  font-weight: 500;
+}
+
+.el-descriptions {
+  --el-descriptions-table-border: 1px solid var(--app-border);
+}
+
+.el-descriptions__body {
+  border-radius: 12px;
+  overflow: hidden;
+}
+
+.el-upload-dragger {
+  border: 1px dashed #d8e0ea;
+  border-radius: 14px;
+  background: #f9fbfd;
+  transition: border-color 0.2s ease, background 0.2s ease;
+}
+
+.el-upload-dragger:hover {
+  border-color: var(--app-accent);
+  background: #fffaf6;
+}
+
+.el-message-box {
+  border-radius: 16px;
+}
+
+.el-switch.is-checked .el-switch__core {
+  background-color: var(--app-accent);
+  border-color: var(--app-accent);
+}
+
+/* ---------------- Responsive page ---------------- */
+
+@media (max-width: 960px) {
+  .page {
+    min-height: calc(100vh - 104px);
+    padding: 20px;
+    border-radius: 16px;
+  }
+}
+
+@media (max-width: 560px) {
+  .page {
+    min-height: calc(100vh - 86px);
+    padding: 16px 14px 20px;
+    border-radius: 14px;
+  }
+  .page-header {
+    align-items: flex-start;
+    flex-direction: column;
+    gap: 10px;
+    margin-bottom: 16px;
+    padding-bottom: 12px;
+  }
+  .page-header h2 {
+    font-size: 18px;
+  }
+  .page-header h2::before {
+    height: 18px;
+  }
+  .page-header > .el-button {
+    width: 100%;
+  }
 }

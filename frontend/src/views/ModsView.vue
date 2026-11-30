@@ -13,7 +13,7 @@
           </el-upload>
           <el-button @click="openAdd">{{ $t('mods.manualAdd') }}</el-button>
           <el-button @click="localSearch">{{ $t('mods.localSearch') }}</el-button>
-          <el-button type="success" :loading="movingKeys" @click="moveKeys">{{ $t('mods.moveKeys') }}</el-button>
+          <el-button type="success" :loading="movingKeys" @click="moveKeys()">{{ $t('mods.moveKeys') }}</el-button>
           <el-button type="warning" @click="askUpdateAll">{{ $t('mods.updateAll') }}</el-button>
           <el-button type="primary" :disabled="!selected.length" @click="askUpdateSelected">
             {{ $t('mods.updateSelected', { n: selected.length }) }}
@@ -62,16 +62,22 @@
 
       <!-- Key 管理 -->
       <el-tab-pane :label="$t('mods.tabKeys')" name="keys">
-        <div style="margin-bottom:12px;display:flex;gap:8px">
+        <div style="margin-bottom:12px;display:flex;gap:8px;flex-wrap:wrap">
           <el-button @click="loadKeys">{{ $t('common.refresh') }}</el-button>
           <el-upload :show-file-list="false" :http-request="uploadKey" accept=".bikey">
             <el-button type="primary">{{ $t('mods.uploadKey') }}</el-button>
           </el-upload>
-          <el-button type="success" :loading="movingKeys" @click="moveKeys">{{ $t('mods.moveKeysFromMods') }}</el-button>
+          <el-button type="success" :loading="movingKeys" @click="moveKeys()">{{ $t('mods.moveKeysFromMods') }}</el-button>
+          <el-button type="warning" :loading="movingKeys" @click="moveKeys('OVERWRITE')">{{ $t('mods.moveKeysOverwrite') }}</el-button>
+          <el-button type="warning" plain :loading="movingKeys" @click="moveKeys('DELETE_THEN_COPY')">{{ $t('mods.moveKeysDeleteThenCopy') }}</el-button>
+          <el-button type="danger" :disabled="!selectedKeys.length" @click="batchDeleteKeys">
+            {{ $t('mods.batchDelete', { n: selectedKeys.length }) }}
+          </el-button>
         </div>
         <el-alert type="info" :closable="false" style="margin-bottom:12px"
           :title="$t('mods.keysDirTip', { dir: keysDir || $t('mods.keysDirDefault') })" />
-        <el-table :data="keys" border stripe>
+        <el-table :data="keys" border stripe @selection-change="onKeySelectionChange">
+          <el-table-column type="selection" width="48" />
           <el-table-column prop="fileName" :label="$t('mods.keyFile')" min-width="220" />
           <el-table-column prop="sourceModName" :label="$t('mods.sourceMod')" min-width="180">
             <template #default="{ row }">
@@ -173,6 +179,7 @@ const tab = ref('mods')
 const mods = ref([])
 const keys = ref([])
 const keysDir = ref('')
+const selectedKeys = ref([])
 const keyword = ref('')
 const selected = ref([])
 const tableRef = ref()
@@ -222,32 +229,65 @@ async function load() {
 async function loadKeys() {
   try {
     keys.value = await client.get('/keys')
+    selectedKeys.value = []
   } catch (e) {
     ElMessage.error(e.message)
   }
 }
 
-async function moveKeys() {
+function onKeySelectionChange(rows) {
+  selectedKeys.value = rows
+}
+
+async function moveKeys(mode = 'RENAME') {
   movingKeys.value = true
   try {
     // use selection if any, else all
     const useSelected = selected.value.length > 0
     const res = await client.post('/mods/actions/move-keys', {
       all: !useSelected,
-      modIds: useSelected ? selected.value.map(r => r.id) : []
+      modIds: useSelected ? selected.value.map(r => r.id) : [],
+      mode
     })
     keysDir.value = res.keysDir || ''
     ElMessage.success(t('mods.moveKeysResult', {
       copied: res.copiedCount,
+      overwritten: res.overwrittenCount || 0,
       renamed: res.renamedCount,
       skipped: res.skippedCount
     }))
     keys.value = res.items || await client.get('/keys')
+    selectedKeys.value = []
     tab.value = 'keys'
   } catch (e) {
     ElMessage.error(e.message)
   } finally {
     movingKeys.value = false
+  }
+}
+
+async function batchDeleteKeys() {
+  if (!selectedKeys.value.length) {
+    ElMessage.warning(t('mods.noKeysSelected'))
+    return
+  }
+  await ElMessageBox.confirm(
+    t('mods.batchDeleteConfirm', { n: selectedKeys.value.length }),
+    t('common.warning'),
+    { type: 'warning' }
+  )
+  try {
+    const res = await client.post('/keys/batch-delete', {
+      fileNames: selectedKeys.value.map(r => r.fileName)
+    })
+    ElMessage.success(t('mods.batchDeleteResult', {
+      deleted: res.deletedCount,
+      failed: res.failedCount
+    }))
+    keys.value = res.items || await client.get('/keys')
+    selectedKeys.value = []
+  } catch (e) {
+    ElMessage.error(e.message)
   }
 }
 

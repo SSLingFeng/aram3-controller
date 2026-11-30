@@ -2,7 +2,18 @@
   <div class="page">
     <div class="page-header">
       <h2>{{ $t('instances.title') }}</h2>
-      <el-button v-if="auth.hasPerm('instance:create')" type="primary" @click="openCreate">{{ $t('instances.createBtn') }}</el-button>
+      <div class="header-actions">
+        <el-upload
+          v-if="auth.hasPerm('instance:create')"
+          ref="importUpload"
+          :show-file-list="false"
+          :http-request="importInstance"
+          accept=".zip"
+        >
+          <el-button :loading="importing">{{ $t('instances.importBtn') }}</el-button>
+        </el-upload>
+        <el-button v-if="auth.hasPerm('instance:create')" type="primary" @click="openCreate">{{ $t('instances.createBtn') }}</el-button>
+      </div>
     </div>
 
     <el-table :data="instances" border stripe>
@@ -23,9 +34,10 @@
           <span class="muted">{{ row.bindIp || '—' }}</span>
         </template>
       </el-table-column>
-      <el-table-column :label="$t('common.action')" width="380">
+      <el-table-column :label="$t('common.action')" width="440">
         <template #default="{ row }">
           <el-button v-if="row.myPerms?.canRcon" size="small" type="primary" plain @click="openControl(row)">{{ $t('instances.actions.console') }}</el-button>
+          <el-button v-if="row.myPerms?.canEditCore" size="small" :loading="exportingId === row.id" @click="exportInstance(row)">{{ $t('instances.actions.export') }}</el-button>
           <el-button v-if="row.myPerms?.canEditCore" size="small" @click="openEdit(row)">{{ $t('common.edit') }}</el-button>
           <el-button v-if="row.myPerms?.canStartStop" size="small" type="success" @click="start(row)">{{ $t('instances.actions.start') }}</el-button>
           <el-button v-if="row.myPerms?.canStartStop" size="small" type="warning" @click="stop(row)">{{ $t('instances.actions.stop') }}</el-button>
@@ -98,6 +110,9 @@ const instances = ref([])
 const dialogVisible = ref(false)
 const isEdit = ref(false)
 const saving = ref(false)
+const importing = ref(false)
+const exportingId = ref(null)
+const importUpload = ref()
 // 当前编辑实例的 myPerms（编辑按钮只对 canEditCore 用户可见，双保险）
 const editCanEditCore = ref(false)
 const form = reactive({
@@ -187,6 +202,49 @@ async function save() {
   }
 }
 
+async function importInstance({ file }) {
+  const fd = new FormData()
+  fd.append('file', file)
+  importing.value = true
+  try {
+    const res = await client.post('/instances/import', fd, {
+      headers: { 'Content-Type': 'multipart/form-data' },
+      timeout: 0
+    })
+    ElMessage.success(t('instances.msg.imported', {
+      code: res.code,
+      mods: res.modCount ?? 0,
+      files: res.fileCount ?? 0
+    }))
+    importUpload.value?.clearFiles()
+    await load()
+  } catch (e) {
+    ElMessage.error(e.message)
+  } finally {
+    importing.value = false
+  }
+}
+
+async function exportInstance(row) {
+  exportingId.value = row.id
+  try {
+    const blob = await client.get(`/instances/${row.id}/export`, { responseType: 'blob', timeout: 0 })
+    const url = URL.createObjectURL(blob)
+    const link = document.createElement('a')
+    link.href = url
+    link.download = `instance-${row.code}.zip`
+    document.body.appendChild(link)
+    link.click()
+    link.remove()
+    URL.revokeObjectURL(url)
+    ElMessage.success(t('instances.msg.exported'))
+  } catch (e) {
+    ElMessage.error(e.message)
+  } finally {
+    exportingId.value = null
+  }
+}
+
 async function start(row) {
   try {
     const res = await client.post(`/instances/${row.id}/start`)
@@ -224,3 +282,24 @@ async function remove(row) {
 
 onMounted(load)
 </script>
+
+<style scoped>
+.header-actions {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  flex-wrap: wrap;
+}
+
+@media (max-width: 560px) {
+  .header-actions {
+    width: 100%;
+  }
+  .header-actions :deep(.el-upload) {
+    flex: 1;
+  }
+  .header-actions :deep(.el-button) {
+    width: 100%;
+  }
+}
+</style>

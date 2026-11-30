@@ -145,6 +145,23 @@ public class AssetController {
         return ApiResponse.ok(modRepository.findInstanceMods(instanceId));
     }
 
+    /** 实例内导入 HTML 模组预设：缺失模组自动加入模组库，返回解析结果供前端勾选。 */
+    @PostMapping(value = "/instances/{instanceId}/mods/preset-import", consumes = "multipart/form-data")
+    public ApiResponse<Map<String, Object>> importInstancePreset(
+            @PathVariable long instanceId,
+            @RequestParam("file") MultipartFile file) {
+        instanceService.requireManageMod(instanceId);
+        return ApiResponse.ok(modImportService.importHtml(file));
+    }
+
+    /** 校验实例已启用模组的本地目录是否完整（启动前也会强制校验）。 */
+    @GetMapping("/instances/{instanceId}/mods/check")
+    public ApiResponse<Map<String, Object>> checkInstanceMods(@PathVariable long instanceId) {
+        instanceService.requireManageMod(instanceId);
+        List<Map<String, Object>> missing = instanceService.missingMods(instanceId);
+        return ApiResponse.ok(Map.of("ready", missing.isEmpty(), "missing", missing));
+    }
+
     @PostMapping("/instances/{instanceId}/mods")
     public ApiResponse<Void> bindMod(
             @PathVariable long instanceId,
