@@ -38,6 +38,7 @@ A multi-instance web control panel for Arma 3 (AppID 233780), built with **JDK 2
 - **Instance console (RCON)**: live player list & details (GUID / IP / ping / lobby), kick / ban (duration + reason), global announcements & private messages, ban management (`bans.txt` unban, ban by GUID/IP), lock / unlock, max players, timed restart, mission switching (missions / mission), hot reload (loadBans / loadScripts / loadEvents / loadRPT), RPT log tail, raw RCON command console
 - **Login security**: `admin` may only sign in from the server machine (no failure limit); other accounts lock after consecutive failed logins (threshold configurable, default 3); super admin can unlock and reset a 16-char random password (upper+lower+digit) in user management; locked accounts invalidate existing tokens immediately
 - **Multilingual UI**: Chinese / English / Русский, switchable via the globe icon at the top-right of the login page and the main layout; choice is persisted
+- **Unified UI**: the login page and all management pages share the dark tactical style (brand sidebar, top bar, white workspace cards, consistent tables / dialogs / forms); narrow screens switch to a drawer menu and responsive layout
 - PowerShell auto-detect (pwsh 7 → powershell 5)
 - SQLite auto-init; Nginx reverse-proxy friendly (`VITE_BASE` / `VITE_API_BASE`)
 
@@ -129,6 +130,12 @@ With **Auto login** checked, the session is stored in the browser; when the acce
 | `aram3.jwt.refresh-ttl-days` | `ARAM3_JWT_REFRESH_TTL_DAYS` | `30` | Days the login is kept; re-login required afterwards |
 
 Login preferences (remember account/password) and the auto-login session are AES-encrypted before being written to `localStorage` (legacy plaintext is migrated on first read). The key is kept in the same browser origin; this mainly avoids plaintext exposure. It is not a substitute for HTTPS and cannot defend against same-origin XSS or a compromised machine.
+
+## Instance import / export
+
+- Export requires the instance "Core Config" permission. It produces a `.zip` containing `instance.json` (instance config, ports, RCON, mod load list) and `instance-files/` (the full `data/instances/<code>` folder).
+- Import requires the global `instance:create` permission. Only this system's export format is accepted; the format version, code/port conflicts, existing instance directory and zip path traversal are validated. Missing mods are added to the mod library as `PENDING`.
+- The archive contains the RCON password — treat it as a sensitive backup.
 
 <!-- ====== Privacy checklist: verify before publishing to GitHub ====== -->
 
