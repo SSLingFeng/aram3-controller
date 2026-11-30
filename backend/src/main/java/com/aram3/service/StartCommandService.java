@@ -78,6 +78,8 @@ public class StartCommandService {
         args.add("-config=" + serverCfg);
         args.add("-cfg=" + basicCfg);
         args.add("-profiles=" + profiles);
+        // 每个实例独立的 MPMissions 目录（相对 Arma3 目录，官方 -mpmissions 规则）
+        args.add("-mpmissions=" + Path.of("mpmissions", inst.code()));
         if (inst.profileName() != null && !inst.profileName().isBlank()) {
             args.add("-name=" + inst.profileName().trim());
         }

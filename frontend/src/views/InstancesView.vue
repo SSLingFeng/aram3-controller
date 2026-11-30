@@ -65,8 +65,13 @@
         <el-form-item :label="$t('instances.form.queryPort')">
           <el-input-number v-model="form.steamQueryPort" :min="1" :max="65535" />
         </el-form-item>
+        <el-form-item :label="$t('instances.form.rconHost')">
+          <el-input v-model="form.rconHost" :placeholder="$t('instances.form.rconHostPlaceholder')" />
+          <div class="muted">{{ $t('instances.form.rconHostHint') }}</div>
+        </el-form-item>
         <el-form-item :label="$t('instances.form.rconPort')">
           <el-input-number v-model="form.rconPort" :min="1" :max="65535" />
+          <div class="muted">{{ $t('instances.form.rconPortHint') }}</div>
         </el-form-item>
         <el-form-item :label="$t('instances.form.rconPassword')">
           <el-input v-model="form.rconPassword" type="password" show-password
@@ -122,7 +127,8 @@ const form = reactive({
   bindIp: '',
   gamePort: 2302,
   steamQueryPort: 2303,
-  rconPort: 2306,
+  rconHost: '127.0.0.1',
+  rconPort: 2307,
   rconPassword: '',
   profileName: '',
   extraArgs: ''
@@ -143,7 +149,7 @@ function openCreate() {
   isEdit.value = false
   Object.assign(form, {
     id: 0, code: '', name: '', bindIp: '',
-    gamePort: 2302, steamQueryPort: 2303, rconPort: 2306,
+    gamePort: 2302, steamQueryPort: 2303, rconHost: '127.0.0.1', rconPort: 2307,
     rconPassword: '', profileName: '', extraArgs: ''
   })
   dialogVisible.value = true
@@ -163,7 +169,8 @@ function openEdit(row) {
     bindIp: row.bindIp || '',
     gamePort: row.gamePort ?? 2302,
     steamQueryPort: row.steamQueryPort ?? 2303,
-    rconPort: row.rconPort ?? 2306,
+    rconHost: row.rconHost || '127.0.0.1',
+    rconPort: row.rconPort ?? 2307,
     rconPassword: row.rconPassword || '',
     profileName: row.profileName || '',
     extraArgs: row.extraArgs || ''
@@ -180,6 +187,7 @@ async function save() {
       bindIp: form.bindIp,
       gamePort: form.gamePort,
       steamQueryPort: form.steamQueryPort,
+      rconHost: (form.rconHost || '').trim() || '127.0.0.1',
       rconPort: form.rconPort,
       // 无「核心配置」权限时后端不下发密码，传 null 保持原值不被覆盖
       rconPassword: isEdit.value && !editCanEditCore.value ? null : form.rconPassword,

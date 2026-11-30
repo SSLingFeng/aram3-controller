@@ -57,9 +57,10 @@ public class RconService {
     public String exec(GameInstance inst, String command) {
         String cmd = sanitizeCommand(command);
         try (DatagramSocket socket = connect(inst)) {
-            byte sequence = nextSequence();
-            send(socket, commandPayload(sequence, cmd));
-            return collectResponse(socket, sequence);
+            // BattlEye 要求每个 RCON 会话的第一条命令序号为 0（否则命令会被静默丢弃）。
+            // 这里每次 exec 都是「登录 + 单条命令 + 关闭」的新会话，所以固定用 0。
+            send(socket, commandPayload((byte) 0, cmd));
+            return collectResponse(socket, (byte) 0);
         } catch (SocketTimeoutException e) {
             throw new BusinessException("RCON 命令超时：" + cmd);
         } catch (IOException e) {
@@ -100,7 +101,8 @@ public class RconService {
                 throw new BusinessException("RCON 登录失败：密码错误");
             }
         } catch (SocketTimeoutException e) {
-            throw new BusinessException("RCON 登录失败：服务器无响应（密码错误或地址/端口不对）");
+            throw new BusinessException("RCON 登录失败：服务器无响应。请确认实例已启动、server.cfg 中 BattlEye=1、"
+                    + "RCON 端口不在游戏端口 +0~+4 的保留区间，并检查 <实例>/profiles/BattlEye/beserver_x64.cfg 的 RConPort/RConPassword");
         } finally {
             socket.setSoTimeout(RESPONSE_TIMEOUT_MS);
         }
@@ -217,13 +219,6 @@ public class RconService {
 
     private byte[] ackPayload(byte sequence) {
         return new byte[]{(byte) 0xFF, TYPE_MESSAGE, sequence};
-    }
-
-    private static byte sequenceCounter = 0;
-
-    private static synchronized byte nextSequence() {
-        sequenceCounter = (byte) ((sequenceCounter + 1) & 0xFF);
-        return sequenceCounter;
     }
 
     // ---------------------------------------------------------------- 命令封装

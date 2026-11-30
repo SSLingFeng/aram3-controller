@@ -145,6 +145,16 @@ public class SettingService {
         return Path.of(gameServerDir(), "mpmissions").toString();
     }
 
+    /** 每个实例独立的任务目录：<游戏服务器目录>/mpmissions/<实例 code>。 */
+    public Path instanceMpmissionsDir(String instanceCode) {
+        return Path.of(mpmissionsDir(), instanceCode).toAbsolutePath().normalize();
+    }
+
+    /** 传给 arma3server 的 -mpmissions 值；官方要求必须相对 Arma3 目录。 */
+    public String instanceMpmissionsArg(String instanceCode) {
+        return Path.of("mpmissions", instanceCode).toString();
+    }
+
     public String instancesDir() {
         return settingRepository.get(KEY_INSTANCES_DIR).orElse(properties.getPaths().getInstancesDir());
     }

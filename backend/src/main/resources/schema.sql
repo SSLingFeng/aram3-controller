@@ -88,10 +88,13 @@ CREATE TABLE IF NOT EXISTS map_catalog (
   file_size INTEGER,
   checksum TEXT,
   source_type TEXT NOT NULL DEFAULT 'upload',
+  instance_id INTEGER REFERENCES game_instance(id) ON DELETE CASCADE,
   created_by INTEGER REFERENCES sys_user(id),
   created_at TEXT NOT NULL,
   updated_at TEXT NOT NULL
 );
+
+CREATE INDEX IF NOT EXISTS idx_map_catalog_instance ON map_catalog(instance_id);
 
 CREATE TABLE IF NOT EXISTS instance_map (
   id INTEGER PRIMARY KEY AUTOINCREMENT,

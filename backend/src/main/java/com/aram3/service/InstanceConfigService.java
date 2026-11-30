@@ -28,7 +28,8 @@ public class InstanceConfigService {
             password = "";
             passwordAdmin = "";
             maxPlayers = 32;
-            // BattlEye = 1;
+            // RCON 由 BattlEye 提供：端口/密码写在 <实例>/profiles/BattlEye/BEServer_x64.cfg（由实例设置自动生成）
+            BattlEye = 1;
             // verifySignatures = 2;
             // voteThreshold = 0.51;
             // kickDuplicate = 1;

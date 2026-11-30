@@ -22,6 +22,8 @@ public class DataInitializer implements ApplicationRunner {
     private static final String DEFAULT_ADMIN_PASSWORD = "admin";
 
     private static final String ROLE_PERMS_MIGRATION_FLAG = "migrated.rolePerms.v2";
+    private static final String RCON_HOST_MIGRATION_FLAG = "migrated.rconHost.default";
+    private static final String MAP_INSTANCE_MIGRATION_FLAG = "migrated.mapInstance.v1";
 
     private final JdbcTemplate jdbc;
     private final UserRepository userRepository;
@@ -41,6 +43,9 @@ public class DataInitializer implements ApplicationRunner {
         ensureBindIpColumn();
         ensureLoginColumns();
         ensureCanEditCoreColumn();
+        ensureMapInstanceColumn();
+        healRconHostOnce();
+        migrateMapInstanceOnce();
         seedRoles();
         migrateRolePermsOnce();
         seedAdmin();
@@ -73,6 +78,55 @@ public class DataInitializer implements ApplicationRunner {
             jdbc.execute("ALTER TABLE user_instance_perm ADD COLUMN can_edit_core INTEGER NOT NULL DEFAULT 0");
         } catch (Exception ignored) {
             // column already exists
+        }
+    }
+
+    /** 地图改为按实例存放：map_catalog 增加 instance_id。 */
+    private void ensureMapInstanceColumn() {
+        try {
+            jdbc.execute("ALTER TABLE map_catalog ADD COLUMN instance_id INTEGER");
+        } catch (Exception ignored) {
+            // column already exists
+        }
+        try {
+            jdbc.execute("CREATE INDEX IF NOT EXISTS idx_map_catalog_instance ON map_catalog(instance_id)");
+        } catch (Exception ignored) {
+        }
+    }
+
+    /** 旧库一次性迁移：只绑定到一个实例的旧地图记录，补上 instance_id。 */
+    private void migrateMapInstanceOnce() {
+        Integer done = jdbc.queryForObject(
+                "SELECT COUNT(*) FROM sys_setting WHERE key = ?", Integer.class, MAP_INSTANCE_MIGRATION_FLAG);
+        if (done != null && done > 0) {
+            return;
+        }
+        int moved = jdbc.update("""
+                UPDATE map_catalog
+                SET instance_id = (SELECT MIN(im.instance_id) FROM instance_map im WHERE im.map_id = map_catalog.id)
+                WHERE instance_id IS NULL
+                  AND (SELECT COUNT(*) FROM instance_map im WHERE im.map_id = map_catalog.id) = 1
+                """);
+        jdbc.update("INSERT INTO sys_setting(key, value, description, updated_at) VALUES (?,?,?,?)",
+                MAP_INSTANCE_MIGRATION_FLAG, "1", "地图按实例归属（一次性迁移）", Instant.now().toString());
+        if (moved > 0) {
+            log.info("已将 {} 条旧地图记录归入对应实例（一次性迁移）", moved);
+        }
+    }
+
+    /** 旧库一次性迁移：把为空的 rcon_host 补成 127.0.0.1（后端与游戏同机）。 */
+    private void healRconHostOnce() {
+        Integer done = jdbc.queryForObject(
+                "SELECT COUNT(*) FROM sys_setting WHERE key = ?", Integer.class, RCON_HOST_MIGRATION_FLAG);
+        if (done != null && done > 0) {
+            return;
+        }
+        int fixed = jdbc.update(
+                "UPDATE game_instance SET rcon_host = '127.0.0.1' WHERE rcon_host IS NULL OR TRIM(rcon_host) = ''");
+        jdbc.update("INSERT INTO sys_setting(key, value, description, updated_at) VALUES (?,?,?,?)",
+                RCON_HOST_MIGRATION_FLAG, "1", "RCON 地址默认本机（一次性迁移）", Instant.now().toString());
+        if (fixed > 0) {
+            log.info("已将 {} 个实例的 RCON 地址补为 127.0.0.1（一次性迁移）", fixed);
         }
     }
 

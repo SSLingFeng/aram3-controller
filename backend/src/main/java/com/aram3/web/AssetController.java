@@ -7,6 +7,7 @@ import com.aram3.domain.ModCatalog;
 import com.aram3.repository.ModRepository;
 import com.aram3.service.AssetService;
 import com.aram3.service.InstanceService;
+import com.aram3.service.MapScanService;
 import com.aram3.service.ModImportService;
 import org.springframework.security.access.prepost.PreAuthorize;
 import org.springframework.web.bind.annotation.*;
@@ -22,29 +23,33 @@ public class AssetController {
     private final ModRepository modRepository;
     private final ModImportService modImportService;
     private final InstanceService instanceService;
+    private final MapScanService mapScanService;
 
     public AssetController(AssetService assetService, ModRepository modRepository,
-                           ModImportService modImportService, InstanceService instanceService) {
+                           ModImportService modImportService, InstanceService instanceService,
+                           MapScanService mapScanService) {
         this.assetService = assetService;
         this.modRepository = modRepository;
         this.modImportService = modImportService;
         this.instanceService = instanceService;
+        this.mapScanService = mapScanService;
     }
 
     // ==================== 地图（全局目录，写操作需 map:manage） ====================
 
     @GetMapping("/maps")
-    public ApiResponse<List<MapCatalog>> maps() {
-        return ApiResponse.ok(assetService.listMaps());
+    public ApiResponse<List<MapCatalog>> maps(@RequestParam(required = false) Long instanceId) {
+        return ApiResponse.ok(assetService.listMaps(instanceId));
     }
 
     @PostMapping("/maps")
     @PreAuthorize("hasAuthority('map:manage')")
     public ApiResponse<MapCatalog> uploadMap(
+            @RequestParam long instanceId,
             @RequestParam(required = false) String name,
             @RequestParam(required = false) String mapKey,
             @RequestParam("file") MultipartFile file) {
-        return ApiResponse.ok(assetService.uploadMap(name, mapKey, file));
+        return ApiResponse.ok(assetService.uploadMap(instanceId, name, mapKey, file));
     }
 
     @DeleteMapping("/maps/{id}")
@@ -52,6 +57,13 @@ public class AssetController {
     public ApiResponse<Void> deleteMap(@PathVariable long id) {
         assetService.deleteMap(id);
         return ApiResponse.ok();
+    }
+
+    /** 扫描该实例自己的 MPMissions 目录，把 .pbo 自动登记到地图库。 */
+    @PostMapping("/maps/actions/scan")
+    @PreAuthorize("hasAuthority('map:manage')")
+    public ApiResponse<Map<String, Object>> scanMaps(@RequestParam long instanceId) {
+        return ApiResponse.ok(mapScanService.scan(instanceId));
     }
 
     // ==================== 实例地图绑定（实例级 can_manage_map） ====================

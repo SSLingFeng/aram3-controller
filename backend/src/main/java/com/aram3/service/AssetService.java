@@ -1,9 +1,11 @@
 package com.aram3.service;
 
 import com.aram3.common.BusinessException;
+import com.aram3.domain.GameInstance;
 import com.aram3.domain.MapCatalog;
 import com.aram3.domain.ModCatalog;
 import com.aram3.repository.AuditRepository;
+import com.aram3.repository.InstanceRepository;
 import com.aram3.repository.MapRepository;
 import com.aram3.repository.ModRepository;
 import com.aram3.security.AuthFacade;
@@ -26,28 +28,37 @@ public class AssetService {
     private final JobService jobService;
     private final SettingService settingService;
     private final ModLocalService modLocalService;
+    private final InstanceRepository instanceRepository;
 
     public AssetService(MapRepository mapRepository,
                         ModRepository modRepository,
                         AuditRepository auditRepository,
                         JobService jobService,
                         SettingService settingService,
-                        ModLocalService modLocalService) {
+                        ModLocalService modLocalService,
+                        InstanceRepository instanceRepository) {
         this.mapRepository = mapRepository;
         this.modRepository = modRepository;
         this.auditRepository = auditRepository;
         this.jobService = jobService;
         this.settingService = settingService;
         this.modLocalService = modLocalService;
+        this.instanceRepository = instanceRepository;
     }
 
     // ----- maps -----
 
-    public List<MapCatalog> listMaps() {
-        return mapRepository.findAll();
+    /** instanceId 为空时返回全部（兼容旧数据）；否则只返回该实例的地图。 */
+    public List<MapCatalog> listMaps(Long instanceId) {
+        return instanceId == null ? mapRepository.findAll() : mapRepository.findByInstance(instanceId);
     }
 
-    public MapCatalog uploadMap(String name, String mapKey, MultipartFile file) {
+    public MapCatalog uploadMap(Long instanceId, String name, String mapKey, MultipartFile file) {
+        if (instanceId == null) {
+            throw new BusinessException("请先选择实例，地图按实例分目录存放");
+        }
+        GameInstance inst = instanceRepository.findById(instanceId)
+                .orElseThrow(() -> new BusinessException("实例不存在: " + instanceId));
         if (file == null || file.isEmpty()) {
             throw new BusinessException("文件为空");
         }
@@ -56,7 +67,7 @@ public class AssetService {
             throw new BusinessException("地图仅支持 .pbo 文件");
         }
         try {
-            Path mapsDir = Path.of(settingService.mpmissionsDir());
+            Path mapsDir = settingService.instanceMpmissionsDir(inst.code());
             Files.createDirectories(mapsDir);
             String safeName = original.replaceAll("[^a-zA-Z0-9._-]", "_");
             String derivedKey = safeName.replaceAll("\\.[^.]+$", "");
@@ -71,17 +82,19 @@ public class AssetService {
             String checksum = sha256(target);
             long id = mapRepository.create(new MapCatalog(
                     null,
-                    name == null || name.isBlank() ? safeName : name,
+                    name,
                     mapKey,
                     safeName,
                     target.toString(),
                     Files.size(target),
                     checksum,
                     "upload",
+                    inst.id(),
                     currentUserId(),
                     null, null
             ));
-            auditRepository.log(currentUserId(), "map.upload", "map", id, safeName, null);
+            auditRepository.log(currentUserId(), "map.upload", "map", id,
+                    "instance=" + inst.code() + ",file=" + safeName, null);
             return mapRepository.findById(id).orElseThrow();
         } catch (BusinessException e) {
             throw e;

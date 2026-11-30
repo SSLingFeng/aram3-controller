@@ -2,8 +2,21 @@
   <div class="page">
     <div class="page-header">
       <h2>{{ $t('maps.title') }}</h2>
-      <el-button type="primary" @click="openUpload">{{ $t('maps.uploadPbo') }}</el-button>
+      <el-button :loading="scanning" :disabled="!instanceId" @click="scanMaps">{{ $t('maps.scan') }}</el-button>
+      <el-button type="primary" :disabled="!instanceId" @click="openUpload">{{ $t('maps.uploadPbo') }}</el-button>
     </div>
+
+    <el-form inline style="margin-bottom:8px">
+      <el-form-item :label="$t('maps.instance')">
+        <el-select v-model="instanceId" :placeholder="$t('maps.selectInstance')"
+                   style="width:280px" @change="load">
+          <el-option v-for="i in instances" :key="i.id" :label="`${i.name} (${i.code})`" :value="i.id" />
+        </el-select>
+      </el-form-item>
+    </el-form>
+
+    <el-alert v-if="!instanceId" type="info" :closable="false" style="margin-bottom:12px"
+      :title="$t('maps.selectInstanceTip')" />
 
     <el-alert type="info" :closable="false" style="margin-bottom:12px"
       :title="$t('maps.storageTip')" />
@@ -13,6 +26,13 @@
       <el-table-column prop="name" :label="$t('common.name')" min-width="140" />
       <el-table-column prop="mapKey" :label="$t('maps.mapKey')" width="140" />
       <el-table-column prop="fileName" :label="$t('maps.file')" min-width="180" />
+      <el-table-column prop="sourceType" :label="$t('maps.source')" width="100">
+        <template #default="{ row }">
+          <el-tag size="small" :type="row.sourceType === 'scan' ? 'success' : 'info'">
+            {{ row.sourceType === 'scan' ? $t('maps.sourceScan') : $t('maps.sourceUpload') }}
+          </el-tag>
+        </template>
+      </el-table-column>
       <el-table-column prop="fileSize" :label="$t('maps.size')" width="110">
         <template #default="{ row }">{{ formatSize(row.fileSize) }}</template>
       </el-table-column>
@@ -71,8 +91,11 @@ import client from '../api/http'
 const { t } = useI18n({ useScope: 'global' })
 
 const maps = ref([])
+const instances = ref([])
+const instanceId = ref(null)
 const dialogVisible = ref(false)
 const uploading = ref(false)
+const scanning = ref(false)
 const name = ref('')
 const file = ref(null)
 
@@ -94,7 +117,42 @@ function formatSize(n) {
 }
 
 async function load() {
-  maps.value = await client.get('/maps')
+  if (!instanceId.value) {
+    maps.value = []
+    return
+  }
+  maps.value = await client.get('/maps', { params: { instanceId: instanceId.value } })
+}
+
+async function loadInstances() {
+  instances.value = await client.get('/instances')
+  if (!instanceId.value && instances.value.length) {
+    instanceId.value = instances.value[0].id
+  }
+  await load()
+}
+
+async function scanMaps() {
+  if (!instanceId.value) {
+    ElMessage.warning(t('maps.selectInstanceFirst'))
+    return
+  }
+  scanning.value = true
+  try {
+    const r = await client.post('/maps/actions/scan', null, { params: { instanceId: instanceId.value } })
+    ElMessage.success(t('maps.scanResult', {
+      found: r.found, added: r.added, updated: r.updated,
+      unchanged: r.unchanged, missing: r.missing
+    }))
+    if (r.missing > 0 && r.missingItems?.length) {
+      ElMessage.warning(t('maps.scanMissing', { items: r.missingItems.join(', ') }))
+    }
+    await load()
+  } catch (e) {
+    ElMessage.error(e.message)
+  } finally {
+    scanning.value = false
+  }
 }
 
 function openUpload() {
@@ -123,6 +181,10 @@ function onFileRemove() {
 }
 
 async function submitUpload() {
+  if (!instanceId.value) {
+    ElMessage.warning(t('maps.selectInstanceFirst'))
+    return
+  }
   if (!file.value) {
     ElMessage.warning(t('maps.selectPboFirst'))
     return
@@ -130,6 +192,7 @@ async function submitUpload() {
   uploading.value = true
   try {
     const fd = new FormData()
+    fd.append('instanceId', instanceId.value)
     fd.append('name', name.value || mapKeyFromName(file.value.name))
     fd.append('mapKey', mapKeyFromName(file.value.name))
     fd.append('file', file.value)
@@ -154,5 +217,5 @@ async function remove(row) {
   }
 }
 
-onMounted(load)
+onMounted(loadInstances)
 </script>

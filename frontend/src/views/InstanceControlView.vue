@@ -189,17 +189,34 @@
 
         <!-- 任务与事件 -->
         <el-tab-pane :label="$t('instanceControl.tabs.missions')" name="missions">
+          <el-alert type="info" :closable="false" style="margin-bottom:12px"
+                    :title="$t('instanceControl.missions.customMpmHint')" />
           <el-card style="margin-bottom:12px">
             <template #header>{{ $t('instanceControl.missions.listHeader') }}</template>
             <div class="toolbar">
               <el-button @click="loadMissions" :loading="busy">{{ $t('instanceControl.missions.fetchBtn') }}</el-button>
               <span class="muted">{{ $t('instanceControl.missions.clickHint') }}</span>
             </div>
-            <el-input v-model="missionsText" type="textarea" :rows="8" readonly class="mono" />
-            <div class="toolbar" style="margin-top:8px; flex-wrap:wrap">
-              <el-tag v-for="m in missionNames" :key="m" class="mission-tag" style="cursor:pointer"
-                      @click="missionForm.name = m">{{ m }}</el-tag>
-            </div>
+            <el-table :data="maps" border stripe size="small" v-loading="busy">
+              <el-table-column prop="name" :label="$t('common.name')" min-width="170" />
+              <el-table-column prop="mapKey" :label="$t('maps.mapKey')" min-width="170" />
+              <el-table-column prop="fileName" :label="$t('maps.file')" min-width="220" />
+              <el-table-column prop="sourceType" :label="$t('maps.source')" width="90">
+                <template #default="{ row }">
+                  <el-tag size="small" :type="row.sourceType === 'scan' ? 'success' : 'info'">
+                    {{ row.sourceType === 'scan' ? $t('maps.sourceScan') : $t('maps.sourceUpload') }}
+                  </el-tag>
+                </template>
+              </el-table-column>
+              <el-table-column :label="$t('common.action')" width="140">
+                <template #default="{ row }">
+                  <el-button size="small" type="primary"
+                             @click="confirmCmd($t('instanceControl.missions.confirmSwitch'), () => setMission(row), $t('instanceControl.msg.missionSent'))">
+                    {{ $t('instanceControl.missions.switchBtn') }}
+                  </el-button>
+                </template>
+              </el-table-column>
+            </el-table>
           </el-card>
           <el-card style="margin-bottom:12px">
             <template #header>{{ $t('instanceControl.missions.switchHeader') }}</template>
@@ -207,6 +224,7 @@
               <el-input v-model="missionForm.name" :placeholder="$t('instanceControl.missions.namePlaceholder')" style="width:320px" />
               <el-button type="primary" @click="confirmCmd($t('instanceControl.missions.confirmSwitch'), setMission, $t('instanceControl.msg.missionSent'))" :loading="busy">{{ $t('instanceControl.missions.switchBtn') }}</el-button>
             </div>
+            <div class="muted" style="margin-top:6px">{{ $t('instanceControl.missions.switchHint') }}</div>
           </el-card>
           <el-card>
             <template #header>{{ $t('instanceControl.missions.eventsHeader') }}</template>
@@ -320,7 +338,6 @@ const maxPlayersValue = ref(64)
 const restartTime = reactive({ minutes: 30, seconds: 0 })
 const missionForm = reactive({ name: '' })
 const execForm = reactive({ command: '' })
-
 // 弹窗
 const kickDialog = ref(false)
 const banDialog = ref(false)
@@ -330,16 +347,13 @@ const targetPlayer = ref(null)
 // 封禁 / 任务 / RPT / 控制台
 const bans = ref([])
 const bansPath = ref('')
-const missionsText = ref('')
+const maps = ref([])
 const eventsText = ref('')
 const rptLines = ref(200)
 const rptContent = ref('')
 const rptPath = ref('')
 const rptTotal = ref(0)
 const consoleLog = ref('')
-
-const missionNames = computed(() =>
-  missionsText.value.split(/\r?\n/).map(s => s.trim()).filter(s => s && !s.toLowerCase().startsWith('mission')))
 
 let timer = null
 
@@ -537,20 +551,26 @@ async function loadRpt() {
 }
 
 // ---------------- 任务与事件 ----------------
+// 任务列表来自该实例的地图库（自定义 -mpmissions 下 RCON 的 missions 命令不可用）
 async function loadMissions() {
-  await doCmd(async () => {
-    const data = await client.get(base.value + '/missions')
-    missionsText.value = data || ''
-    return data
-  }, t('instanceControl.msg.missionsUpdated'))
+  if (!instanceId.value) return
+  busy.value = true
+  try {
+    maps.value = await client.get('/maps', { params: { instanceId: instanceId.value } })
+  } catch (e) {
+    ElMessage.error(e.message || t('instanceControl.msg.loadMissionsFailed'))
+  } finally {
+    busy.value = false
+  }
 }
 
-async function setMission() {
-  if (!missionForm.name.trim()) {
-    ElMessage.warning(t('instanceControl.msg.enterMissionName'))
-    return
+function setMission(row) {
+  const name = (row && row.mapKey) ? row.mapKey : missionForm.name.trim()
+  if (!name) {
+    return Promise.reject(new Error(t('instanceControl.msg.enterMissionName')))
   }
-  await doCmd(() => client.post(base.value + '/mission', { name: missionForm.name.trim() }), t('instanceControl.msg.missionSent'))
+  missionForm.name = name
+  return client.post(base.value + '/mission', { name })
 }
 
 async function loadEvents() {
@@ -579,7 +599,7 @@ async function sendExec() {
 
 async function refreshAll() {
   if (!instanceId.value || !canRcon.value) return
-  await Promise.all([loadInstance(), loadPlayers(), loadBansFile()])
+  await Promise.all([loadInstance(), loadPlayers(), loadBansFile(), loadMissions()])
 }
 
 watch(autoRefresh, (on) => {

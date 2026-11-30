@@ -11,6 +11,7 @@ public record MapCatalog(
         Long fileSize,
         String checksum,
         String sourceType,
+        Long instanceId,
         Long createdBy,
         Instant createdAt,
         Instant updatedAt

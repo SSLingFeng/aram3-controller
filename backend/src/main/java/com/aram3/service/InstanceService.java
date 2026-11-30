@@ -29,6 +29,9 @@ import java.util.stream.Collectors;
 public class InstanceService {
     private static final Logger log = LoggerFactory.getLogger(InstanceService.class);
 
+    /** RCON 未填地址时的默认值：后端与游戏服务器同机部署，连环回地址最稳。 */
+    private static final String DEFAULT_RCON_HOST = "127.0.0.1";
+
     private final InstanceRepository instanceRepository;
     private final PermRepository permRepository;
     private final ModRepository modRepository;
@@ -36,6 +39,7 @@ public class InstanceService {
     private final JobService jobService;
     private final SettingService settingService;
     private final InstanceConfigService instanceConfigService;
+    private final BattlEyeConfigService battlEyeConfigService;
     private final StartCommandService startCommandService;
     private final ModLocalService modLocalService;
 
@@ -46,6 +50,7 @@ public class InstanceService {
                            JobService jobService,
                            SettingService settingService,
                            InstanceConfigService instanceConfigService,
+                           BattlEyeConfigService battlEyeConfigService,
                            StartCommandService startCommandService,
                            ModLocalService modLocalService) {
         this.instanceRepository = instanceRepository;
@@ -55,6 +60,7 @@ public class InstanceService {
         this.jobService = jobService;
         this.settingService = settingService;
         this.instanceConfigService = instanceConfigService;
+        this.battlEyeConfigService = battlEyeConfigService;
         this.startCommandService = startCommandService;
         this.modLocalService = modLocalService;
     }
@@ -151,6 +157,8 @@ public class InstanceService {
             Files.createDirectories(root.resolve("profiles"));
             Files.createDirectories(root.resolve("missions"));
             Files.createDirectories(root.resolve("mod-links"));
+            // 每个实例独立的 MPMissions 目录（启动时 -mpmissions=mpmissions/<code>）
+            Files.createDirectories(settingService.instanceMpmissionsDir(draft.code()));
         } catch (Exception e) {
             throw new BusinessException("创建实例目录失败: " + e.getMessage());
         }
@@ -159,7 +167,7 @@ public class InstanceService {
                 null, draft.code(), draft.name(), draft.description(),
                 root.toString(), draft.gamePort(), draft.steamQueryPort(),
                 draft.bindIp(),
-                draft.rconHost(), draft.rconPort(), draft.rconPassword(),
+                normalizeRconHost(draft.rconHost()), draft.rconPort(), draft.rconPassword(),
                 draft.maxPlayers(), draft.profileName(),
                 draft.startScript(), draft.extraArgs(),
                 "STOPPED", draft.enabled() > 0 ? 1 : 0, userId, null, null
@@ -171,6 +179,8 @@ public class InstanceService {
             instanceConfigService.ensureDefaultConfigs(created);
         } catch (Exception ignored) {
         }
+        // RCON 由 BattlEye 提供，端口/密码要落盘到 profiles/BattlEye/BEServer_x64.cfg
+        battlEyeConfigService.sync(created);
         return created;
     }
 
@@ -185,7 +195,7 @@ public class InstanceService {
                 patch.gamePort() != null ? patch.gamePort() : existing.gamePort(),
                 patch.steamQueryPort() != null ? patch.steamQueryPort() : existing.steamQueryPort(),
                 patch.bindIp() != null ? patch.bindIp() : existing.bindIp(),
-                patch.rconHost() != null ? patch.rconHost() : existing.rconHost(),
+                normalizeRconHost(patch.rconHost() != null ? patch.rconHost() : existing.rconHost()),
                 patch.rconPort() != null ? patch.rconPort() : existing.rconPort(),
                 patch.rconPassword() != null ? patch.rconPassword() : existing.rconPassword(),
                 patch.maxPlayers() != null ? patch.maxPlayers() : existing.maxPlayers(),
@@ -199,7 +209,10 @@ public class InstanceService {
         checkPortConflict(merged);
         instanceRepository.update(merged);
         auditRepository.log(AuthFacade.currentUserId(), "instance.update", "instance", id, null, null);
-        return get(id);
+        GameInstance updated = get(id);
+        // 编辑实例（含 RCON 端口/密码）时同步 BattlEye 配置文件
+        battlEyeConfigService.sync(updated);
+        return updated;
     }
 
     /** 删除实例：DB 记录 + 磁盘实例目录（须位于实例根目录下，防误删任意路径）。 */
@@ -223,6 +236,11 @@ public class InstanceService {
                 root.toString());
     }
 
+    /** 空地址回落为 127.0.0.1，避免实例因 rcon_host 为 NULL 而完全无法使用 RCON。 */
+    private static String normalizeRconHost(String host) {
+        return host == null || host.isBlank() ? DEFAULT_RCON_HOST : host.trim();
+    }
+
     /** 深度删除目录（不跟随符号链接，mod-links 中的链接只删链接本身）。 */
     private void deleteRecursively(Path dir) {
         try (var walk = Files.walk(dir)) {
@@ -241,6 +259,14 @@ public class InstanceService {
     public long startInstance(long id) {
         GameInstance inst = get(id);
         requireStartStop(inst.id());
+        // BE 启动时会把 BEServer_x64.cfg 改名为 *_active_*.cfg，每次启动前重建，保证 RCON 配置始终有效
+        battlEyeConfigService.sync(inst);
+        // 实例专属 MPMissions 目录必须存在（-mpmissions=mpmissions/<code>）
+        try {
+            Files.createDirectories(settingService.instanceMpmissionsDir(inst.code()));
+        } catch (Exception e) {
+            throw new BusinessException("创建实例 MPMissions 目录失败: " + e.getMessage());
+        }
         requireModsReady(inst.id());
         return jobService.createStartJob(inst, AuthFacade.currentUsername());
     }
